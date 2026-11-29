@@ -1,0 +1,5 @@
+/.lake
+/widget/node_modules
+/widget/*.log.json
+/widget/*.hash
+.direnv/

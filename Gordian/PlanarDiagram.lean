@@ -105,6 +105,9 @@ def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Nat) := Id.run do
       faces := faces.push face
   return faces
 
+/--
+  Checks whether the planar diagram does indeed represent a classical knot embedded in 3D euclidean space (based on Euler's formula).
+-/
 def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = P.pd.crossings.size + 2
 
 -- The simplest non-trivial knot, the Trefoil
@@ -126,4 +129,23 @@ structure KnotProps where
 def Gordian : Component KnotProps where
   javascript := include_str ".." / ".lake" / "build" / "js" / "gordian.js"
 
-#html jsx%{<Gordian pd={trefoil} />}
+def knotToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
+  match pd.prepare with
+  | .ok P    => if P.isPlanar
+                then jsx%{<Gordian pd={P.pd} />}
+                else jsx%{
+                      <div>
+                        <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>
+                        This planar diagram's knot is impossible in 3D euclidean space.
+                      </div>
+                    }
+  | .error e => jsx%{
+    <div>
+      <h2 style={json% {color: "#ff5555"}}>Not a knot!</h2>
+      Please make sure your planar diagram is well-formed. Reason: {.text e}
+    </div>
+  }
+
+macro "#knot " t:term : command => `(#html knotToHtml $t)
+
+#knot trefoil

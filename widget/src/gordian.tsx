@@ -1,11 +1,8 @@
 import * as React from 'react';
 
 type Crossing = {"a": number, "b": number, "c": number, "d": number}
-type PropType = {
-    "crossings": Array<Crossing>
-}
 
-export default function ({pd}: {pd: PropType}) {
+export default function ({pd, faces}: {pd: Array<Crossing>, faces: Array<Array<number>>}) {
     return (
         <div
             style={{
@@ -15,7 +12,8 @@ export default function ({pd}: {pd: PropType}) {
                 border: '1px solid rgba(100, 100, 100, 0.2)',
             }}    
         >
-            {JSON.stringify(pd.crossings)}
+            {JSON.stringify(pd)}
+            {JSON.stringify(faces)}
         </div>
     )
 }

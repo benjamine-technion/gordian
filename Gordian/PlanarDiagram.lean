@@ -34,12 +34,6 @@ def Dart.σ (dt: Dart) : Dart := (dt.1, dt.2 + 1)
 
 def Dart.toIdx (dt: Dart) : Nat := 4 * dt.1 + dt.2.val
 
--- ToJson and FromJson for Fin 4, since Lean core doesn't have them
-instance : ToJson (Fin 4) := ⟨fun i => toJson i.val⟩
-instance : FromJson (Fin 4) := ⟨fun j => do
-  let v ← j.getNat?
-  if h : v < 4 then pure ⟨v, h⟩ else throw s!"{v} out of range for Fin 4"⟩
-
 /--
   A Planar Diagram (PD) is a representation of a knot using its crossings.
 -/
@@ -110,19 +104,21 @@ def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Nat) := Id.run do
 -/
 def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = P.pd.crossings.size + 2
 
--- The simplest non-trivial knot, the Trefoil
-def trefoil : PlanarDiagram := ⟨#[⟨1,5,2,4⟩, ⟨3,1,4,6⟩, ⟨5,3,6,2⟩]⟩
+-- Resyntaxing of PD definitions, matching Mathematica's Style
+syntax "X[" term "," term "," term "," term "]" : term
+macro_rules
+  | `(X[$a, $b, $c, $d]) => `(Crossing.mk $a $b $c $d)
 
-#eval trefoil
-def trefoilD : PDWithAlpha :=
-  match trefoil.prepare with
-  | .ok d    => d
-  | .error e => panic! e
-#eval trefoilD.faces
-#eval trefoilD.isPlanar
+syntax "PD[" term,* "]" : term
+macro_rules
+  | `(PD[$xs,*]) => `(PlanarDiagram.mk #[$xs,*])
+
+-- The simplest non-trivial knot, the Trefoil
+def trefoil := PD[X[1,5,2,4], X[3,1,4,6], X[5,3,6,2]]
 
 structure KnotProps where
-  pd: PlanarDiagram
+  pd: Array Crossing
+  faces: Array (Array Nat)
   deriving Server.RpcEncodable
 
 @[widget_module]
@@ -132,7 +128,7 @@ def Gordian : Component KnotProps where
 def knotToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
   match pd.prepare with
   | .ok P    => if P.isPlanar
-                then jsx%{<Gordian pd={P.pd} />}
+                then jsx%{<Gordian pd={P.pd.crossings} faces={P.faces} />}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>

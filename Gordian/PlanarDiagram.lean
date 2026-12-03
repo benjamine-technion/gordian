@@ -103,7 +103,7 @@ def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Dart) := Id.run do
 /--
   Checks whether the planar diagram does indeed represent a classical knot embedded in 3D euclidean space (based on Euler's formula).
 -/
-def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = P.pd.crossings.size + 2
+def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = 0 ∨ P.faces.size = P.pd.crossings.size + 2
 
 structure TutteGraph where
   vnum : Nat
@@ -170,6 +170,8 @@ macro_rules
 
 -- The simplest non-trivial knot, the Trefoil
 def trefoil := PD[X[1,5,2,4], X[3,1,4,6], X[5,3,6,2]]
+def monotwist := PD[X[1,1,2,2]]
+def unknot := PD[]
 
 structure KnotProps where
   graph: TutteGraph
@@ -198,4 +200,6 @@ def pdToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
 
 macro "#knot " t:term : command => `(#html pdToHtml $t)
 
+#knot unknot
+#knot monotwist
 #knot trefoil

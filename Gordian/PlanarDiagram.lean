@@ -39,12 +39,11 @@ def Dart.toIdx (dt: Dart) : Nat := 4 * dt.1 + dt.2.val
 -/
 structure PlanarDiagram where
   crossings : Array Crossing
-  deriving Repr, ToJson, FromJson, Inhabited
 
 /--
   Get the strand a dart belongs to.
 -/
-def PlanarDiagram.label (pd: PlanarDiagram) (dt: Dart) : Nat :=
+def PlanarDiagram.strand (pd: PlanarDiagram) (dt: Dart) : Nat :=
   (pd.crossings[dt.1]!).slot dt.2
 
 /--
@@ -54,10 +53,10 @@ def PlanarDiagram.label (pd: PlanarDiagram) (dt: Dart) : Nat :=
 def PlanarDiagram.α (pd: PlanarDiagram) : Except String (Array Dart) := do
   -- first, find for each strand its darts
   let mut occ : Std.HashMap Nat (Array Dart) := {}
-  for cross in pd.crossings, cn in [0:pd.crossings.size] do
+  for cross in pd.crossings, ci in List.range pd.crossings.size do
     for i in List.finRange 4 do
       let strand := cross.slot i
-      occ := occ.insert strand ((occ.getD strand #[]).push (cn, i))
+      occ := occ.insert strand ((occ.getD strand #[]).push (ci, i))
   -- then, check that there are exactly two darts per strand, and fill each dart index with the correspoding α dart
   let mut table : Array Dart := Array.replicate (4 * pd.crossings.size) (0, 0)
   for (strand, darts) in occ do
@@ -69,7 +68,6 @@ def PlanarDiagram.α (pd: PlanarDiagram) : Except String (Array Dart) := do
 structure PDWithAlpha where
   pd: PlanarDiagram
   alphaMap: Array Dart
-  deriving Repr, Inhabited
 
 def PlanarDiagram.prepare (pd : PlanarDiagram) : Except String PDWithAlpha :=
   return { pd, alphaMap := ← pd.α }
@@ -81,19 +79,22 @@ def PDWithAlpha.φ (P: PDWithAlpha) (dt: Dart) : Dart := (P.alphaMap[dt.toIdx]!)
 
 /--
   Calculates the faces of the knot, using crossings as vertices and strands as edges.
-  Each face is defined by the indices of the strands making it up.
+  Each face is defined by the darts traversed to find it.
 -/
-def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Nat) := Id.run do
-  let mut seen : Array Bool := Array.replicate (4 * P.pd.crossings.size) false
+def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Dart) := Id.run do
+  let n := P.pd.crossings.size
+  let mut seen : Array Bool := Array.replicate (4 * n) false
   let mut faces := #[]
-  for c in [0:P.pd.crossings.size] do
+
+  for c in List.range n do
     for i in List.finRange 4 do
       if seen[c * 4 + i]! then continue
       let mut face := #[]
       let mut dt : Dart := (c, i)
+
       repeat
         seen := seen.set! dt.toIdx true
-        face := face.push (P.pd.label dt)
+        face := face.push dt
         dt := P.φ dt
         if dt == (c, i) then break
       faces := faces.push face
@@ -104,7 +105,61 @@ def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Nat) := Id.run do
 -/
 def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = P.pd.crossings.size + 2
 
--- Resyntaxing of PD definitions, matching Mathematica's Style
+structure TutteGraph where
+  vnum : Nat
+  edges : Array (Nat × Nat)
+  outer : Array Nat -- vertices of the outer face, which Tutte embedding will pin to a regular polygon
+  deriving Repr, ToJson, FromJson
+
+/--
+  Triangulates the planar diagram's graph, in preparation for the Tutte embedding needed to draw it.
+  In particular:
+  - Every dart, strand midpoint and face center gets a new vertex.
+  - Darts are connected to their original vertex, to eachother in a 4-cycle, and to their strand's midpoint.
+  - Faces are connected to all their darts and strand midpoints.
+-/
+def PDWithAlpha.triangulate (P: PDWithAlpha) (faces: Array (Array Dart)) : TutteGraph := Id.run do
+  let n := P.pd.crossings.size -- crossings will be vertices 0 to n-1
+  let dartToVert (dt: Dart) : Nat := n + dt.toIdx -- darts will then be vertices n to 5n-1 (4n verts)
+  let strandToVert (s: Nat) : Nat := (5 * n) + (s - 1) -- then we'll add the midpoints, vertices 5n to 7n-1 (2n verts, s - 1 because strands start at 1)
+  let faceToVert (f: Nat) : Nat := (7 * n) + f -- and finally the faces, vertices 7n to 8n (n + 1 verts, since the outer face will not have a vertice)
+
+  let mut edges : Array (Nat × Nat) := #[]
+  let mut midMap : Array Nat := Array.replicate (4 * n) 0 -- maps each dart to the strand midpoint it connects to, we'll need this later
+
+  for cross in List.range n do
+    for i in List.finRange 4 do
+      let dt : Dart := (cross, i)
+      let dtIdx : Nat := dt.toIdx
+
+      -- crossing-to-dart
+      edges := edges.push (cross, dartToVert dt)
+
+      -- dart-to-dart (these edges form "wheels" around each crossing)
+      edges := edges.push (dartToVert dt, dartToVert (dt.σ))
+
+      -- dart-to-midpoint
+      let strand := strandToVert (P.pd.strand dt)
+      midMap := midMap.set! dtIdx strand
+      edges := edges.push (dartToVert dt, strand)
+
+  let mut outer : Array Nat := #[]
+  let outerIdx := (List.range faces.size).foldl
+    (fun best f => if faces[f]!.size > faces[best]!.size then f else best) 0
+
+  for face in faces, fi in List.range faces.size do
+    for dt in face do
+      let arc := #[dartToVert dt, midMap[dt.toIdx]!, dartToVert (P.alphaMap[dt.toIdx]!)]
+      if fi == outerIdx then
+        -- setting up the outer face
+        outer := outer ++ arc
+      else
+        -- face-to-dart and face-to-midpoint
+        edges := edges ++ arc.map (fun v => (faceToVert fi, v))
+
+  return { vnum := 8 * n + 1, edges, outer }
+
+-- Resyntaxing of PD instantiations, matching Mathematica's Style
 syntax "X[" term "," term "," term "," term "]" : term
 macro_rules
   | `(X[$a, $b, $c, $d]) => `(Crossing.mk $a $b $c $d)
@@ -117,18 +172,17 @@ macro_rules
 def trefoil := PD[X[1,5,2,4], X[3,1,4,6], X[5,3,6,2]]
 
 structure KnotProps where
-  pd: Array Crossing
-  faces: Array (Array Nat)
+  graph: TutteGraph
   deriving Server.RpcEncodable
 
 @[widget_module]
 def Gordian : Component KnotProps where
   javascript := include_str ".." / ".lake" / "build" / "js" / "gordian.js"
 
-def knotToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
+def pdToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
   match pd.prepare with
   | .ok P    => if P.isPlanar
-                then jsx%{<Gordian pd={P.pd.crossings} faces={P.faces} />}
+                then jsx%{<Gordian graph={P.triangulate P.faces} />}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>
@@ -142,6 +196,6 @@ def knotToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
     </div>
   }
 
-macro "#knot " t:term : command => `(#html knotToHtml $t)
+macro "#knot " t:term : command => `(#html pdToHtml $t)
 
 #knot trefoil

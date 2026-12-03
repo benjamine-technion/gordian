@@ -1,8 +1,12 @@
 import * as React from 'react';
 
-type Crossing = {"a": number, "b": number, "c": number, "d": number}
+type GraphType = {
+    "vnum": number,
+    "edges": Array<Array<number>>,
+    "outer": Array<number>
+}
 
-export default function ({pd, faces}: {pd: Array<Crossing>, faces: Array<Array<number>>}) {
+export default function ({graph}: {graph: GraphType}) {
     return (
         <div
             style={{
@@ -12,8 +16,11 @@ export default function ({pd, faces}: {pd: Array<Crossing>, faces: Array<Array<n
                 border: '1px solid rgba(100, 100, 100, 0.2)',
             }}    
         >
-            {JSON.stringify(pd)}
-            {JSON.stringify(faces)}
+            {JSON.stringify(graph.vnum)}
+            <br/>
+            {JSON.stringify(graph.edges)}
+            <br/>
+            {JSON.stringify(graph.outer)}
         </div>
     )
 }

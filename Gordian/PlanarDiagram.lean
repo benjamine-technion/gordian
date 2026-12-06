@@ -154,8 +154,8 @@ def PDWithAlpha.triangulate (P: PDWithAlpha) (faces: Array (Array Dart)) : Tutte
         -- setting up the outer face
         outer := outer ++ arc
       else
-        -- face-to-dart and face-to-midpoint
-        edges := edges ++ arc.map (fun v => (faceToVert fi, v))
+        -- face-to-dart and face-to-midpoint (making sure indices are continuous)
+        edges := edges ++ arc.map (fun v => (faceToVert fi - (if fi > outerIdx then 1 else 0), v))
 
   return { vnum := 8 * n + 1, edges, outer }
 

@@ -65,6 +65,18 @@ def PlanarDiagram.α (pd: PlanarDiagram) : Except String (Array Dart) := do
     | _ => throw s!"strand {strand} occurs {darts.size} times (expected 2)"
   return table
 
+/--
+  Finds for each crossing the strands that enter over it.
+  This is enough information (with the PD itself) to know for every crossing which strands are over and which are under.
+-/
+def PlanarDiagram.weave (pd: PlanarDiagram) : Array Nat := Id.run do
+  let n := pd.crossings.size
+  return pd.crossings.map (fun cross =>
+    if cross.b = 2 * n ∨ cross.d = 2 * n
+      then 2 * n
+      else (min cross.b cross.d)
+  )
+
 structure PDWithAlpha where
   pd: PlanarDiagram
   alphaMap: Array Dart
@@ -105,20 +117,21 @@ def PDWithAlpha.faces (P: PDWithAlpha) : Array (Array Dart) := Id.run do
 -/
 def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = 0 ∨ P.faces.size = P.pd.crossings.size + 2
 
-structure TutteGraph where
+structure AuxGraph where
   vnum : Nat
   edges : Array (Nat × Nat)
   outer : Array Nat -- vertices of the outer face, which Tutte embedding will pin to a regular polygon
+  path: Array Nat -- vertices forming the path of the knot drawing, in order
   deriving Repr, ToJson, FromJson
 
 /--
-  Triangulates the planar diagram's graph, in preparation for the Tutte embedding needed to draw it.
+  Triangulates the planar diagram's graph, in preparation for Tutte embedding and drawing.
   In particular:
   - Every dart, strand midpoint and face center gets a new vertex.
   - Darts are connected to their original vertex, to eachother in a 4-cycle, and to their strand's midpoint.
   - Faces are connected to all their darts and strand midpoints.
 -/
-def PDWithAlpha.triangulate (P: PDWithAlpha) (faces: Array (Array Dart)) : TutteGraph := Id.run do
+def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxGraph := Id.run do
   let n := P.pd.crossings.size -- crossings will be vertices 0 to n-1
   let dartToVert (dt: Dart) : Nat := n + dt.toIdx -- darts will then be vertices n to 5n-1 (4n verts)
   let strandToVert (s: Nat) : Nat := (5 * n) + (s - 1) -- then we'll add the midpoints, vertices 5n to 7n-1 (2n verts, s - 1 because strands start at 1)
@@ -157,7 +170,16 @@ def PDWithAlpha.triangulate (P: PDWithAlpha) (faces: Array (Array Dart)) : Tutte
         -- face-to-dart and face-to-midpoint (making sure indices are continuous)
         edges := edges ++ arc.map (fun v => (faceToVert fi - (if fi > outerIdx then 1 else 0), v))
 
-  return { vnum := 8 * n + 1, edges, outer }
+
+  -- and finally, the path, starting from the first dart and walking through crossings
+  let mut path := #[]
+  let mut dt : Dart := (0, 0)
+  if n > 0 then repeat
+    path := path.append #[midMap[dt.toIdx]!, dartToVert dt, dt.1, dartToVert dt.σ.σ]
+    dt := P.alphaMap[dt.σ.σ.toIdx]!
+    if dt = (0, 0) then break
+
+  return { vnum := 8 * n + 1, edges, outer, path }
 
 -- Resyntaxing of PD instantiations, matching Mathematica's Style
 syntax "X[" term "," term "," term "," term "]" : term
@@ -174,7 +196,8 @@ def monotwist := PD[X[1,1,2,2]]
 def unknot := PD[]
 
 structure KnotProps where
-  graph: TutteGraph
+  graph: AuxGraph
+  weave: Array Nat
   deriving Server.RpcEncodable
 
 @[widget_module]
@@ -184,7 +207,7 @@ def Gordian : Component KnotProps where
 def pdToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
   match pd.prepare with
   | .ok P    => if P.isPlanar
-                then jsx%{<Gordian graph={P.triangulate P.faces} />}
+                then jsx%{<Gordian graph={P.calcAuxGraph P.faces} weave={P.pd.weave}/>}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>

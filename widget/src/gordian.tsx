@@ -1,5 +1,4 @@
-import * as React from 'react';
-import { matrix, lusolve } from 'mathjs';
+import * as mathjs from 'mathjs';
 
 type GraphType = {
     "vnum": number,
@@ -12,11 +11,39 @@ const knotColor = "var(--vscode-editor-foreground, currentColor)";
 const backgroundColor = "var(--vscode-editor-background, white)";
 
 export default function ({graph, weave}: {graph: GraphType, weave: Array<number>}) {
-    var vPositions = new Array(graph.vnum).fill({ "x": 0.0, "y": 0.0 });
+    const vPositions = Array.from({ length: graph.vnum }, () => ({ x: 0, y: 0 }))
     if (graph.vnum > 1) {
         for (var i = 0; i < graph.outer.length; i++) {
-            vPositions[graph.outer[i]]["x"] = 180 * (1 + (0.85 * Math.cos((2 * Math.PI * i) / graph.outer.length)));
-            vPositions[graph.outer[i]]["y"] = 180 * (1 - (0.85 * Math.sin((2 * Math.PI * i) / graph.outer.length)));
+            vPositions[graph.outer[i]].x = 180 * (1 + (0.85 * Math.cos((2 * Math.PI * i) / graph.outer.length)));
+            vPositions[graph.outer[i]].y = 180 * (1 - (0.85 * Math.sin((2 * Math.PI * i) / graph.outer.length)));
+        }
+
+        const n = graph.vnum - graph.outer.length;
+        const laplacian = mathjs.matrix(mathjs.zeros(n, n));
+
+        const outerSet = new Set(graph.outer);
+        const innerVerts = [...Array(graph.vnum).keys()].filter(v => !outerSet.has(v));
+
+        for (var i = 0; i < innerVerts.length; i++) {
+            for (var j = 0; j < innerVerts.length; j++) {
+                if (i === j) {
+                    laplacian.set([i, j], graph.adjList[innerVerts[i]].length);
+                }
+                else if (graph.adjList[innerVerts[i]].includes(innerVerts[j])) {
+                    laplacian.set([i, j], -1);
+                }
+            }
+        }
+
+        const bx = innerVerts.map(v => graph.adjList[v].filter(u => outerSet.has(u)).reduce((s, u) => s + vPositions[u].x, 0));
+        const by = innerVerts.map(v => graph.adjList[v].filter(u => outerSet.has(u)).reduce((s, u) => s + vPositions[u].y, 0));
+        
+        const vx = mathjs.lusolve(laplacian, bx);
+        const vy = mathjs.lusolve(laplacian, by);
+
+        for (var i = 0; i < innerVerts.length; i++) {
+            vPositions[innerVerts[i]].x = vx.get([i]);
+            vPositions[innerVerts[i]].y = vy.get([i]);
         }
     }
 

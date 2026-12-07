@@ -119,7 +119,7 @@ def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = 0 ∨ P.faces
 
 structure AuxGraph where
   vnum : Nat
-  edges : Array (Nat × Nat)
+  adjList: Array (Array Nat)
   outer : Array Nat -- vertices of the outer face, which Tutte embedding will pin to a regular polygon
   path: Array Nat -- vertices forming the path of the knot drawing, in order
   deriving Repr, ToJson, FromJson
@@ -133,11 +133,12 @@ structure AuxGraph where
 -/
 def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxGraph := Id.run do
   let n := P.pd.crossings.size -- crossings will be vertices 0 to n-1
+  let vnum := 8 * n + 1
   let dartToVert (dt: Dart) : Nat := n + dt.toIdx -- darts will then be vertices n to 5n-1 (4n verts)
   let strandToVert (s: Nat) : Nat := (5 * n) + (s - 1) -- then we'll add the midpoints, vertices 5n to 7n-1 (2n verts, s - 1 because strands start at 1)
   let faceToVert (f: Nat) : Nat := (7 * n) + f -- and finally the faces, vertices 7n to 8n (n + 1 verts, since the outer face will not have a vertice)
 
-  let mut edges : Array (Nat × Nat) := #[]
+  let mut adjList: Array (Array Nat) := Array.replicate vnum #[]
   let mut midMap : Array Nat := Array.replicate (4 * n) 0 -- maps each dart to the strand midpoint it connects to, we'll need this later
 
   for cross in List.range n do
@@ -146,15 +147,18 @@ def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxG
       let dtIdx : Nat := dt.toIdx
 
       -- crossing-to-dart
-      edges := edges.push (cross, dartToVert dt)
+      adjList := adjList.modify cross (·.push (dartToVert dt))
+      adjList := adjList.modify (dartToVert dt) (·.push cross)
 
       -- dart-to-dart (these edges form "wheels" around each crossing)
-      edges := edges.push (dartToVert dt, dartToVert (dt.σ))
+      adjList := adjList.modify (dartToVert dt) (·.push (dartToVert (dt.σ)))
+      adjList := adjList.modify (dartToVert (dt.σ)) (·.push (dartToVert dt))
 
       -- dart-to-midpoint
       let strand := strandToVert (P.pd.strand dt)
       midMap := midMap.set! dtIdx strand
-      edges := edges.push (dartToVert dt, strand)
+      adjList := adjList.modify strand (·.push (dartToVert dt))
+      adjList := adjList.modify (dartToVert dt) (·.push strand)
 
   let mut outer : Array Nat := #[]
   let outerIdx := (List.range faces.size).foldl
@@ -168,8 +172,10 @@ def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxG
         outer := outer ++ arc
       else
         -- face-to-dart and face-to-midpoint (making sure indices are continuous)
-        edges := edges ++ arc.map (fun v => (faceToVert fi - (if fi > outerIdx then 1 else 0), v))
-
+        let fv := faceToVert fi - (if fi > outerIdx then 1 else 0)
+        adjList := adjList.modify fv (·.append arc)
+        for av in arc do
+          adjList := adjList.modify av (·.push fv)
 
   -- and finally, the path, starting from the first dart and walking through crossings
   let mut path := #[]
@@ -179,7 +185,7 @@ def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxG
     dt := P.alphaMap[dt.σ.σ.toIdx]!
     if dt = (0, 0) then break
 
-  return { vnum := 8 * n + 1, edges, outer, path }
+  return { vnum, adjList, outer, path }
 
 -- Resyntaxing of PD instantiations, matching Mathematica's Style
 syntax "X[" term "," term "," term "," term "]" : term

@@ -2,6 +2,7 @@ import React from 'react';
 import * as mathjs from 'mathjs';
 
 type Point = { x: number, y: number }
+type Weight = (u: number, v: number) => number;
 
 type GraphType = {
     "vnum": number,
@@ -13,42 +14,43 @@ type GraphType = {
 const knotColor = "var(--vscode-editor-foreground, currentColor)";
 const backgroundColor = "var(--vscode-editor-background, white)";
 
-function tutte (graph: GraphType): Array<Point> {
-    const tuttePos: Array<Point> = Array.from({ length: graph.vnum }, () => ({ x: 0, y: 0 }));
-    for (var i = 0; i < graph.outer.length; i++) {
-        tuttePos[graph.outer[i]].x = 180 * (1 + (0.85 * Math.cos((2 * Math.PI * i) / graph.outer.length)));
-        tuttePos[graph.outer[i]].y = 180 * (1 - (0.85 * Math.sin((2 * Math.PI * i) / graph.outer.length)));
-    }
-
-    const n = graph.vnum - graph.outer.length;
-    const laplacian = mathjs.matrix(mathjs.zeros(n, n));
+function weightedTutte (graph: GraphType, weight: Weight = () => 1): Array<Point> {
+    const pos: Array<Point> = Array.from({ length: graph.vnum }, () => ({ x: 0, y: 0 }));
+    graph.outer.forEach((v, i) => {
+        const t = (2 * Math.PI * i) / graph.outer.length;
+        pos[v] = { x: 180 * (1 + 0.85 * Math.cos(t)), y: 180 * (1 - 0.85 * Math.sin(t)) };
+    });
 
     const outerSet = new Set(graph.outer);
     const innerVerts = [...Array(graph.vnum).keys()].filter(v => !outerSet.has(v));
+    const idxMap = new Map(innerVerts.map((v, i) => [v, i])); // vertex number to matrix row
+    const m = innerVerts.length;
 
-    for (var i = 0; i < innerVerts.length; i++) {
-        for (var j = 0; j < innerVerts.length; j++) {
-            if (i === j) {
-                laplacian.set([i, j], graph.adjList[innerVerts[i]].length);
-            }
-            else if (graph.adjList[innerVerts[i]].includes(innerVerts[j])) {
-                laplacian.set([i, j], -1);
-            }
+    const laplacian: number[][] = Array.from({ length: m }, () => new Array(m).fill(0));
+    const bx = new Array(m).fill(0), by = new Array(m).fill(0);
+
+    innerVerts.forEach((v, i) => {
+        for (const u of graph.adjList[v]) {
+            const w = weight(v, u);
+            laplacian[i][i] += w;
+            if (outerSet.has(u)) { bx[i] += w * pos[u].x; by[i] += w * pos[u].y; }
+            else laplacian[i][idxMap.get(u)!] -= w;
         }
+    });
+
+    const vx = mathjs.lusolve(laplacian, bx) as number[][];
+    const vy = mathjs.lusolve(laplacian, by) as number[][];
+    innerVerts.forEach((v, i) => { pos[v] = { x: vx[i][0], y: vy[i][0] }; });
+    return pos;
+}
+
+function relaxedTutte (graph: GraphType, iterations = 8, p = 1): Array<Point> {
+    let pos = weightedTutte(graph);
+    for (let k = 0; k < iterations; k++) {
+        const prev = pos;
+        pos = weightedTutte(graph, (u, v) => Math.max(dist(prev[u], prev[v]), 1e-3) ** p);
     }
-
-    const bx = innerVerts.map(v => graph.adjList[v].filter(u => outerSet.has(u)).reduce((s, u) => s + tuttePos[u].x, 0));
-    const by = innerVerts.map(v => graph.adjList[v].filter(u => outerSet.has(u)).reduce((s, u) => s + tuttePos[u].y, 0));
-    
-    const vx = mathjs.lusolve(laplacian, bx);
-    const vy = mathjs.lusolve(laplacian, by);
-
-    for (var i = 0; i < innerVerts.length; i++) {
-        tuttePos[innerVerts[i]].x = vx.get([i, 0]);
-        tuttePos[innerVerts[i]].y = vy.get([i, 0]);
-    }
-
-    return tuttePos;
+    return pos;
 }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -110,13 +112,13 @@ export default function ({graph}: {graph: GraphType}) {
                     cx="180" cy="180" r="150"
                     stroke={knotColor}
                     fill="none"
-                    strokeWidth="5"
+                    strokeWidth="2"
                 />
             </SvgFrame>
         )
     }
     else {
-        const vPositions = tutte(graph);
+        const vPositions = relaxedTutte(graph);
         const n = (graph.vnum - 1) / 8; // crossing count
         const drawPaths: string[] = [];
         const overpasses: [Point, Point, Point, Point][][] = [];
@@ -140,7 +142,7 @@ export default function ({graph}: {graph: GraphType}) {
                         d={p}
                         stroke={knotColor}
                         fill="none"
-                        strokeWidth="5"
+                        strokeWidth="2"
                     />
                 ))}
                 {overpasses.map((op, k) => (
@@ -149,13 +151,13 @@ export default function ({graph}: {graph: GraphType}) {
                             d={pathToSVG(op, false)}
                             stroke={backgroundColor}
                             fill="none"
-                            strokeWidth="15"
+                            strokeWidth="12"
                         />
                         <path
                             d={pathToSVG(op, false)}
                             stroke={knotColor}
                             fill="none"
-                            strokeWidth="5"
+                            strokeWidth="2"
                         />
                     </React.Fragment>
                 ))}

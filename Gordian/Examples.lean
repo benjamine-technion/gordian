@@ -18,8 +18,8 @@ def hopf := PD[X[4,1,3,2], X[2,3,1,4]]
 #gordian hopf
 
 -- This PD is malformed!
-def nonsense := PD[X[1,1,2,1]]
-#gordian nonsense
+def broken := PD[X[1,1,2,1]]
+#gordian broken
 
 -- This PD belongs to a virtual knot, which can't exist in 3D euclidean space
 def virtual := PD[X[2,4,3,1], X[3,1,4,2]]

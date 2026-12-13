@@ -42,8 +42,8 @@ export default function ({graph, weave}: {graph: GraphType, weave: Array<number>
         const vy = mathjs.lusolve(laplacian, by);
 
         for (var i = 0; i < innerVerts.length; i++) {
-            vPositions[innerVerts[i]].x = vx.get([i]);
-            vPositions[innerVerts[i]].y = vy.get([i]);
+            vPositions[innerVerts[i]].x = vx.get([i, 0]);
+            vPositions[innerVerts[i]].y = vy.get([i, 0]);
         }
     }
 

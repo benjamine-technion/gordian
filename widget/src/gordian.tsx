@@ -53,8 +53,36 @@ function tutte (graph: GraphType): Array<Point> {
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function catmullRom (path: Array<Point>, alpha = 0.5) {
+function catmullRom (path: Array<Point>, alpha = 0.5): Array<[Point, Point, Point, Point]> {
+    const n = path.length;
+    const at = (i: number) => path[((i % n) + n) % n];
+    const pathPieces: Array<[Point, Point, Point, Point]> = [];
 
+    for (let i = 0; i < n; i++) {
+        const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+
+        const d1 = Math.max(dist(p0, p1) ** alpha, 1e-6);
+        const d2 = Math.max(dist(p1, p2) ** alpha, 1e-6);
+        const d3 = Math.max(dist(p2, p3) ** alpha, 1e-6);
+
+        const c1: Point = {
+            x: (d1 * d1 * p2.x - d2 * d2 * p0.x + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1.x) / (3 * d1 * (d1 + d2)),
+            y: (d1 * d1 * p2.y - d2 * d2 * p0.y + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1.y) / (3 * d1 * (d1 + d2)),
+        };
+        const c2: Point = {
+            x: (d3 * d3 * p1.x - d2 * d2 * p3.x + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2.x) / (3 * d3 * (d3 + d2)),
+            y: (d3 * d3 * p1.y - d2 * d2 * p3.y + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2.y) / (3 * d3 * (d3 + d2)),
+        };
+        pathPieces.push([p1, c1, c2, p2]);
+    }
+
+    return pathPieces;
+}
+
+function pathToSVG (pathPieces: Array<[Point, Point, Point, Point]>, close = true) {
+    return pathPieces.map(([a, b, c, d], k) =>
+        `${k === 0 ? `M ${a.x} ${a.y} ` : ', '}C ${b.x} ${b.y}, ${c.x} ${c.y}, ${d.x} ${d.y}`
+    ).join('') + (close ? ' Z' : '');
 }
 
 function SvgFrame ({ children }: { children: React.ReactNode }) {
@@ -73,7 +101,7 @@ function SvgFrame ({ children }: { children: React.ReactNode }) {
     );
 }
 
-export default function ({graph, weave}: {graph: GraphType, weave: Array<number>}) {
+export default function ({graph}: {graph: GraphType}) {
     if (graph.vnum <= 1) {
         return (
             // The Unknot, a special case
@@ -82,27 +110,47 @@ export default function ({graph, weave}: {graph: GraphType, weave: Array<number>
                     cx="180" cy="180" r="150"
                     stroke={knotColor}
                     fill="none"
-                    stroke-width="9"
+                    strokeWidth="9"
                 />
             </SvgFrame>
         )
     }
     else {
         const vPositions = tutte(graph);
+        const catmullRomPath = catmullRom(graph.path.map(num => vPositions[num]))
+        const drawPath = pathToSVG(catmullRomPath);
+
+        const n = (graph.vnum - 1) / 8; // crossing count
+        const overpasses: Array<Array<[Point, Point, Point, Point]>> = [];
+        for (let k = 0; 4 * k < graph.path.length; k++) {
+            const slot = (graph.path[4 * k + 1] - n) % 4; // slot belongs to incoming dart
+            if (slot % 2 === 1) overpasses.push(catmullRomPath.slice(4 * k + 1, 4 * k + 3));
+        }
 
         return (
             <SvgFrame>
-                {vPositions.map(
-                    (pos, k) => <circle
-                        key={k}
-                        cx={pos.x.toString()}
-                        cy={pos.y.toString()}
-                        r="10"
-                        stroke={knotColor}
-                        fill={knotColor}
-                        stroke-width="5"
-                    />
-                )}
+                <path
+                    d={drawPath}
+                    stroke={knotColor}
+                    fill="none"
+                    strokeWidth="5"
+                />
+                {overpasses.map((op, k) => (
+                    <React.Fragment key={k}>
+                        <path
+                            d={pathToSVG(op, false)}
+                            stroke={backgroundColor}
+                            fill="none"
+                            strokeWidth="15"
+                        />
+                        <path
+                            d={pathToSVG(op, false)}
+                            stroke={knotColor}
+                            fill="none"
+                            strokeWidth="5"
+                        />
+                    </React.Fragment>
+                ))}
             </SvgFrame>
         )
     }

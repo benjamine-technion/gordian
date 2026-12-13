@@ -65,18 +65,6 @@ def PlanarDiagram.α (pd: PlanarDiagram) : Except String (Array Dart) := do
     | _ => throw s!"strand {strand} occurs {darts.size} times (expected 2)"
   return table
 
-/--
-  Finds for each crossing the strands that enter over it.
-  This is enough information (with the PD itself) to know for every crossing which strands are over and which are under.
--/
-def PlanarDiagram.weave (pd: PlanarDiagram) : Array Nat := Id.run do
-  let n := pd.crossings.size
-  return pd.crossings.map (fun cross =>
-    if cross.b = 2 * n ∨ cross.d = 2 * n
-      then 2 * n
-      else (min cross.b cross.d)
-  )
-
 structure PDWithAlpha where
   pd: PlanarDiagram
   alphaMap: Array Dart
@@ -203,7 +191,6 @@ def unknot := PD[]
 
 structure KnotProps where
   graph: AuxGraph
-  weave: Array Nat
   deriving Server.RpcEncodable
 
 @[widget_module]
@@ -213,7 +200,7 @@ def Gordian : Component KnotProps where
 def pdToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
   match pd.prepare with
   | .ok P    => if P.isPlanar
-                then jsx%{<Gordian graph={P.calcAuxGraph P.faces} weave={P.pd.weave}/>}
+                then jsx%{<Gordian graph={P.calcAuxGraph P.faces} />}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>

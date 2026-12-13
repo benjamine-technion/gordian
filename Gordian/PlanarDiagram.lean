@@ -56,6 +56,8 @@ def PlanarDiagram.α (pd: PlanarDiagram) : Except String (Array Dart) := do
   for cross in pd.crossings, ci in List.range pd.crossings.size do
     for i in List.finRange 4 do
       let strand := cross.slot i
+      if strand < 1 || strand > 2 * pd.crossings.size then
+        throw s!"strand label {strand} is out of range (expected 1 to {2 * pd.crossings.size})"
       occ := occ.insert strand ((occ.getD strand #[]).push (ci, i))
   -- then, check that there are exactly two darts per strand, and fill each dart index with the correspoding α dart
   let mut table : Array Dart := Array.replicate (4 * pd.crossings.size) (0, 0)

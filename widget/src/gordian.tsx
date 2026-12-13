@@ -81,7 +81,7 @@ function catmullRom (path: Array<Point>, alpha = 0.5): Array<[Point, Point, Poin
 
 function pathToSVG (pathPieces: Array<[Point, Point, Point, Point]>, close = true) {
     return pathPieces.map(([a, b, c, d], k) =>
-        `${k === 0 ? `M ${a.x} ${a.y} ` : ', '}C ${b.x} ${b.y}, ${c.x} ${c.y}, ${d.x} ${d.y}`
+        `${k === 0 ? `M ${a.x} ${a.y} ` : ' '}C ${b.x} ${b.y}, ${c.x} ${c.y}, ${d.x} ${d.y}`
     ).join('') + (close ? ' Z' : '');
 }
 

@@ -7,7 +7,7 @@ type GraphType = {
     "vnum": number,
     "adjList": Array<Array<number>>,
     "outer": Array<number>,
-    "path": Array<number>
+    "paths": Array<Array<number>>
 };
 
 const knotColor = "var(--vscode-editor-foreground, currentColor)";
@@ -110,31 +110,39 @@ export default function ({graph}: {graph: GraphType}) {
                     cx="180" cy="180" r="150"
                     stroke={knotColor}
                     fill="none"
-                    strokeWidth="9"
+                    strokeWidth="5"
                 />
             </SvgFrame>
         )
     }
     else {
         const vPositions = tutte(graph);
-        const catmullRomPath = catmullRom(graph.path.map(num => vPositions[num]))
-        const drawPath = pathToSVG(catmullRomPath);
-
         const n = (graph.vnum - 1) / 8; // crossing count
-        const overpasses: Array<Array<[Point, Point, Point, Point]>> = [];
-        for (let k = 0; 4 * k < graph.path.length; k++) {
-            const slot = (graph.path[4 * k + 1] - n) % 4; // slot belongs to incoming dart
-            if (slot % 2 === 1) overpasses.push(catmullRomPath.slice(4 * k + 1, 4 * k + 3));
-        }
+        const drawPaths: string[] = [];
+        const overpasses: [Point, Point, Point, Point][][] = [];
+
+        graph.paths.forEach(path => {
+            const catmullRomPath = catmullRom(path.map(num => vPositions[num]))
+            drawPaths.push(pathToSVG(catmullRomPath));
+            
+            for (let k = 0; 4 * k < path.length; k++) {
+                const slot = (path[4 * k + 1] - n) % 4; // slot belongs to incoming dart
+                if (slot % 2 === 1) overpasses.push(catmullRomPath.slice(4 * k + 1, 4 * k + 3));
+            }
+        });
+        
 
         return (
             <SvgFrame>
-                <path
-                    d={drawPath}
-                    stroke={knotColor}
-                    fill="none"
-                    strokeWidth="5"
-                />
+                {drawPaths.map((p, k) => (
+                    <path
+                        key={k}
+                        d={p}
+                        stroke={knotColor}
+                        fill="none"
+                        strokeWidth="5"
+                    />
+                ))}
                 {overpasses.map((op, k) => (
                     <React.Fragment key={k}>
                         <path

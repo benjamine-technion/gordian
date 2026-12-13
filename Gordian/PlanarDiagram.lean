@@ -109,9 +109,9 @@ def PDWithAlpha.isPlanar (P: PDWithAlpha) : Bool := P.faces.size = 0 ∨ P.faces
 
 structure AuxGraph where
   vnum : Nat
-  adjList: Array (Array Nat)
+  adjList : Array (Array Nat)
   outer : Array Nat -- vertices of the outer face, which Tutte embedding will pin to a regular polygon
-  path: Array Nat -- vertices forming the path of the knot drawing, in order
+  paths : Array (Array Nat) -- vertices forming the paths of each link component in the drawing, in order
   deriving Repr, ToJson, FromJson
 
 /--
@@ -167,15 +167,24 @@ def PDWithAlpha.calcAuxGraph (P: PDWithAlpha) (faces: Array (Array Dart)) : AuxG
         for av in arc do
           adjList := adjList.modify av (·.push fv)
 
-  -- and finally, the path, starting from the first dart and walking through crossings
-  let mut path := #[]
-  let mut dt : Dart := (0, 0)
-  if n > 0 then repeat
-    path := path.append #[midMap[dt.toIdx]!, dartToVert dt, dt.1, dartToVert dt.σ.σ]
-    dt := P.alphaMap[dt.σ.σ.toIdx]!
-    if dt = (0, 0) then break
+  -- and finally, the paths, starting from the first dart and walking through crossings
+  -- same logic as in PDWithAlpha.faces, to enable travelling along all components of a link
+  let mut seen := Array.replicate (4 * n) false
+  let mut paths : Array (Array Nat) := #[]
+  for c in List.range n do
+    for i in List.finRange 4 do
+      let start : Dart := (c, i)
+      if seen[start.toIdx]! then continue
+      let mut path := #[]
+      let mut dt := start
+      repeat
+        seen := (seen.set! dt.toIdx true).set! dt.σ.σ.toIdx true
+        path := path.append #[midMap[dt.toIdx]!, dartToVert dt, dt.1, dartToVert dt.σ.σ]
+        dt := P.alphaMap[dt.σ.σ.toIdx]!
+        if dt == start then break
+      paths := paths.push path
 
-  return { vnum, adjList, outer, path }
+  return { vnum, adjList, outer, paths }
 
 -- Resyntaxing of PD instantiations, matching Mathematica's Style
 syntax "X[" term "," term "," term "," term "]" : term
@@ -185,11 +194,6 @@ macro_rules
 syntax "PD[" term,* "]" : term
 macro_rules
   | `(PD[$xs,*]) => `(PlanarDiagram.mk #[$xs,*])
-
--- The simplest non-trivial knot, the Trefoil
-def trefoil := PD[X[1,5,2,4], X[3,1,4,6], X[5,3,6,2]]
-def monotwist := PD[X[1,1,2,2]]
-def unknot := PD[]
 
 structure KnotProps where
   graph: AuxGraph
@@ -205,19 +209,15 @@ def pdToHtml (pd: PlanarDiagram) : ProofWidgets.Html :=
                 then jsx%{<Gordian graph={P.calcAuxGraph P.faces} />}
                 else jsx%{
                       <div>
-                        <h2 style={json% {color: "#ff5555"}}>Classical knots only!</h2>
-                        This planar diagram's knot is impossible in 3D euclidean space.
+                        <h2 style={json% {color: "#ff5555"}}>Classical knots/links only!</h2>
+                        The knot/link represented by this planar diagram is impossible in 3D euclidean space.
                       </div>
                     }
   | .error e => jsx%{
     <div>
-      <h2 style={json% {color: "#ff5555"}}>Not a knot!</h2>
+      <h2 style={json% {color: "#ff5555"}}>Not a knot! (not a link either)</h2>
       Please make sure your planar diagram is well-formed. Reason: {.text e}
     </div>
   }
 
-macro "#knot " t:term : command => `(#html pdToHtml $t)
-
-#knot unknot
-#knot monotwist
-#knot trefoil
+macro "#gordian " t:term : command => `(#html pdToHtml $t)

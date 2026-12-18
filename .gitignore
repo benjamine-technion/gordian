@@ -3,3 +3,4 @@
 /widget/*.log.json
 /widget/*.hash
 .direnv/
+/Gordian/SnappyLink.lean

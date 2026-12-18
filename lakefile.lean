@@ -10,7 +10,8 @@ package "gordian" where
     ⟨`relaxedAutoImplicit, false⟩,
     ⟨`maxSynthPendingDepth, .ofNat 3⟩,
     ⟨`weak.linter.mathlibStandardSet, true⟩,
-    ⟨`linter.style.header, false⟩
+    ⟨`linter.style.header, false⟩,
+    ⟨`linter.style.longLine, false⟩
   ]
 
 require "leanprover-community" / "proofwidgets" @ git "v0.0.121"

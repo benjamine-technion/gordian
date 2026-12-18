@@ -1,4 +1,4 @@
-import Gordian.PlanarDiagram
+import Gordian.Widget
 
 -- The Unknot, has no crossings at all
 def unknot := PD[]

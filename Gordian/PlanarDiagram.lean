@@ -49,9 +49,6 @@ def PlanarDiagram.strands (pd : PlanarDiagram k) :
   for cross in pd.crossings, ci in List.finRange k do
     for i in List.finRange 4 do
       let strand := cross.slot i
-      -- strands are stored 0-based, but reported 1-based to match the PD input
-      if strand ≥ 2 * k then
-        throw s!"strand label {strand.val + 1} is out of range (expected 1 to {2 * k})"
       occ := occ.insert strand ((occ.getD strand #[]).push (ci, i))
   -- then, check that there are exactly two darts per strand,
   -- and fill each dart index with the correspoding partner dart
@@ -60,6 +57,7 @@ def PlanarDiagram.strands (pd : PlanarDiagram k) :
   for (strand, darts) in occ do
     match darts with
     | #[d₁, d₂] => table := (table.set! d₁.toIdx d₂).set! d₂.toIdx d₁
+      -- strands are stored 0-based, but reported 1-based to match the PD input
     | _ => throw s!"strand {strand.val + 1} occurs {darts.size} times (expected 2)"
   return table
 

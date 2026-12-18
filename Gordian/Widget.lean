@@ -18,7 +18,7 @@ In particular:
 - Faces are connected to all their darts and strand midpoints.
 -/
 def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
-  (faces : Array (Array (Dart P.pd.crossings.size))) : AuxGraph := Id.run do
+  (faces : Array (Array (Dart k))) : AuxGraph := Id.run do
   let vnum := 8 * k + 1
   /-
   crossings will be vertices 0 to n-1

@@ -17,18 +17,17 @@ In particular:
 - Darts are connected to their original vertex, to eachother in a 4-cycle, and to their strand's midpoint.
 - Faces are connected to all their darts and strand midpoints.
 -/
-def PDWithStrands.calcAuxGraph (P : PDWithStrands)
+def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
   (faces : Array (Array (Dart P.pd.crossings.size))) : AuxGraph := Id.run do
-  let k := P.pd.crossings.size
   let vnum := 8 * k + 1
   /-
   crossings will be vertices 0 to n-1
   darts will then be vertices n to 5n-1 (4n verts)
-  then we'll add the midpoints, vertices 5n to 7n-1 (2n verts, s - 1 because strands start at 1)
+  then we'll add the midpoints, vertices 5n to 7n-1 (2n verts)
   and finally the faces, vertices 7n to 8n (n + 1 verts, since the outer face won't have a vertice)
   -/
   let dartToVert (dt: Dart k) : Nat := k + dt.toIdx
-  let strandToVert (s: Nat) : Nat := (5 * k) + (s - 1)
+  let strandToVert (s: Nat) : Nat := (5 * k) + s
   let faceToVert (f: Nat) : Nat := (7 * k) + f
   let mut adjList: Array (Array Nat) := Array.replicate vnum #[]
   -- maps each dart to the strand midpoint it connects to, we'll need this later
@@ -89,7 +88,7 @@ structure KnotProps where
 def Gordian : Component KnotProps where
   javascript := include_str ".." / ".lake" / "build" / "js" / "gordian.js"
 
-def pdToHtml (pd : PlanarDiagram) : ProofWidgets.Html :=
+def pdToHtml {k : Nat} (pd : PlanarDiagram k) : ProofWidgets.Html :=
   match pd.prepare with
   | .ok P    => if P.isPlanar
                 then jsx%{<Gordian graph={P.calcAuxGraph P.faces} />}

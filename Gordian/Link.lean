@@ -1,8 +1,5 @@
 module
 
-public import Mathlib.Combinatorics.SimpleGraph.Basic
-public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
-public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Finite
 public import Mathlib.Data.Fin.Basic
 public import Mathlib.Data.Finset.Preimage
 public import Mathlib.Logic.Equiv.Defs
@@ -59,45 +56,41 @@ Given a dart, returns the other other dart belonging to its strand -
 α is from arête, French for edge.
 It is an involution, and therefore a permutation.
 -/
-def α : Equiv.Perm (Dart k) :=
+def PreLink.α : Equiv.Perm (Dart k) :=
   Function.Involutive.toPerm (αf pL) (αf_invol pL)
 
 /--
 Get the next dart of the same face of the knot - φ is for face (both French and English).
 It is a permutation, as a composition of permutations.
 -/
-def φ : Equiv.Perm (Dart k) :=
-  Equiv.trans (α pL) Dart.σ
+def PreLink.φ : Equiv.Perm (Dart k) :=
+  Equiv.trans pL.α Dart.σ
 
 /-- Gives the number of faces of the link, used to deduce planarity of the link diagram. -/
-def Face := Quotient (Equiv.Perm.SameCycle.setoid (φ pL))
+def Face := Quotient (Equiv.Perm.SameCycle.setoid (pL.φ))
 
-instance : DecidableRel (Equiv.Perm.SameCycle.setoid (φ pL)).r :=
-  inferInstanceAs (DecidableRel (Equiv.Perm.SameCycle (φ pL)))
+instance : DecidableRel (Equiv.Perm.SameCycle.setoid (pL.φ)).r :=
+  inferInstanceAs (DecidableRel (Equiv.Perm.SameCycle (pL.φ)))
 
 instance : Fintype (Face pL) := Quotient.fintype _
 
--- is this necessary? check later.
-/-- Darts are adjacent when σ or α joins them. -/
-def dartGraph : SimpleGraph (Dart k) where
-  Adj d e := d ≠ e ∧ (e = Dart.σ d ∨ d = Dart.σ e ∨ e = α pL d)
-  symm := by
-    constructor
-    rintro d e ⟨hne, hadj⟩
-    refine ⟨Ne.symm hne, ?_⟩
-    rcases hadj with hσd | hσe | hα
-    · exact Or.inr (Or.inl hσd)
-    · exact Or.inl hσe
-    · refine (Or.inr (Or.inr ?_))
-      rw [hα]
-      exact (Equiv.symm_apply_eq (α pL)).mp rfl
-  loopless := by
-    constructor
-    rintro d ⟨hne, _⟩
-    exact (ne_self_iff_false d).mp hne
+/--
+A prelink is planar when its face count satisfies Euler's formula
+(V - E + F = 2, with k crossings and 2k strands, gives k + 2 faces).
+-/
+def PreLink.IsPlanar : Prop := k = 0 ∨ Fintype.card (Face pL) = k + 2
 
-/-- A link is a planar prelink, where planarity is defined by Euler's theorem. -/
+instance : Decidable pL.IsPlanar :=
+  inferInstanceAs (Decidable (k = 0 ∨ Fintype.card (Face pL) = k + 2))
+
+/-- A link is a prelink, together with a flag telling whether it is planar. -/
 structure Link (k : Nat) where
   prelink : PreLink k
-  isPlanar : k = 0 ∨ Fintype.card (Face prelink) = k + 2
-  -- dartGraph: dartGraph prelink
+  isPlanar : Bool
+  isPlanar_iff : isPlanar ↔ prelink.IsPlanar
+
+/-- Wraps a prelink into a link, deciding its planarity. -/
+def PreLink.toLink : Link k where
+  prelink := pL
+  isPlanar := decide pL.IsPlanar
+  isPlanar_iff := decide_eq_true_iff

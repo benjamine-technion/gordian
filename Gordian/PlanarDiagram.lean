@@ -35,72 +35,97 @@ def Dart.toIdx {k : Nat} (dt : Dart k) : Nat := 4 * dt.1.val + dt.2.val
 /--
 Get the strand a dart belongs to.
 -/
-def PlanarDiagram.strand (pd : PlanarDiagram k) (dt : Dart k) : Fin (2 * k) :=
-  (pd.crossings[dt.1]).slot dt.2
+def PlanarDiagram.strandOf (pd : PlanarDiagram k) (dt : Dart k) : Fin (2 * k) :=
+  (pd.crossings.get dt.1).slot dt.2
 
 /--
-Calculate for every dart the other dart belonging to its strand.
-Each entry in the result containts the partner dart of the dart corresponding to the entry's index.
+Calculate for every strand the darts belonging to it, as a lookup vector.
+The two darts of each strand are in no particular order: which one is incoming
+is decided separately, by `PlanarDiagram.dartTypes`.
 -/
-def PlanarDiagram.strands (pd : PlanarDiagram k) :
-  Except String (Array (Dart k)) := do
-  -- first, find for each strand its darts
+def PlanarDiagram.dartsOf (pd : PlanarDiagram k) :
+  Except String (Vector (Dart k × Dart k) (2 * k)) := do
+  -- find for each strand its darts
   let mut occ : Std.HashMap (Fin (2 * k)) (Array (Dart k)) := {}
   for cross in pd.crossings, ci in List.finRange k do
     for i in List.finRange 4 do
       let strand := cross.slot i
       occ := occ.insert strand ((occ.getD strand #[]).push (ci, i))
-  -- then, check that there are exactly two darts per strand,
-  -- and fill each dart index with the correspoding partner dart
-  let mut table : Array (Dart k) :=
-    Array.ofFn (n := 4 * k) fun j => (⟨j / 4, by omega⟩, ⟨j % 4, by omega⟩)
+  -- then, check that there are exactly two darts per strand, and fill each entry with them both
+  let mut table : Vector (Dart k × Dart k) (2 * k) :=
+    Vector.ofFn (fun j => ((⟨j / 2, by omega⟩, ⟨j % 2, by omega⟩), (⟨j / 2, by omega⟩, ⟨j % 2, by omega⟩)))
   for (strand, darts) in occ do
     match darts with
-    | #[d₁, d₂] => table := (table.set! d₁.toIdx d₂).set! d₂.toIdx d₁
+    | #[d₁, d₂] => table := table.set strand (d₁, d₂)
       -- strands are stored 0-based, but reported 1-based to match the PD input
     | _ => throw s!"strand {strand.val + 1} occurs {darts.size} times (expected 2)"
   return table
 
-structure PDWithStrands (k : Nat) where
-  pd : PlanarDiagram k
-  strandMap : Array (Dart k)
-
-def PlanarDiagram.prepare (pd : PlanarDiagram k) : Except String (PDWithStrands k) :=
-  return { pd, strandMap := ← pd.strands }
-
 /--
-Get the next dart of the same face of the knot.
+For every dart (indexed by `Dart.toIdx`), whether its strand is incoming (0) or outgoing (1)
+at its crossing.
 -/
-def PDWithStrands.step (P : PDWithStrands k) (dt : (Dart k)) :
-  (Dart k) :=
-  (P.strandMap.getD dt.toIdx dt).σ
+def PlanarDiagram.dartTypes (pd : PlanarDiagram k) (pairs : Vector (Dart k × Dart k) (2 * k)) :
+    Vector (Fin 2) (4 * k) := Id.run do
+  let other (d : Dart k) : Dart k :=
+    let p := pairs.get (pd.strandOf d)
+    if p.1 == d then p.2 else p.1
+  let mut types : Vector (Option (Fin 2)) (4 * k) := Vector.replicate (4 * k) none
+  -- walks start from the under-strand entries first, then from whatever darts remain
+  let starts : List (Dart k) := (List.finRange k).map (·, (0 : Fin 4)) ++
+    (List.finRange k).flatMap fun c => (List.finRange 4).map (c, ·)
+  for start in starts do
+    if types[start.toIdx]!.isSome then continue
+    let mut d : Dart k := start
+    repeat
+      types := (types.set! d.toIdx (some 0)).set! d.σ.σ.toIdx (some 1)
+      d := other d.σ.σ
+      if d == start then break
+  return types.map (·.getD 0)
 
-/--
-Calculates the faces of the knot, using crossings as vertices and strands as edges.
-Each face is defined by the darts traversed to find it.
--/
-def PDWithStrands.faces (P : PDWithStrands k) : Array (Array (Dart k)) := Id.run do
-  let mut seen : Array Bool := Array.replicate (4 * k) false
+def PlanarDiagram.toPreLink (pd : PlanarDiagram k) :
+  Except String (PreLink k) := do
+  let dartLookup ← pd.dartsOf
+  let types := pd.dartTypes dartLookup
+  -- the forwards side of bij reads off each dart's strand and type...
+  let toFun (d : Dart k) : Fin (2 * k) × Fin 2 :=
+    (pd.strandOf d, types[d.toIdx]!)
+  -- ...while the backwards side picks the strand's dart of the requested type
+  let invFun (s : Fin (2 * k) × Fin 2) : Dart k :=
+    let dartPair := dartLookup.get s.1
+    if types[dartPair.1.toIdx]! = s.2 then dartPair.1 else dartPair.2
+  -- fill in all the claims, and if anything fails, throw
+  if left_inv : ∀ d, invFun (toFun d) = d then
+    if right_inv : ∀ s, toFun (invFun s) = s then
+      if zero : ∀ d : Dart k, d.2 = 0 → (toFun d).2 = 0 then
+        if dir : ∀ d : Dart k, (toFun d.σ.σ).2 ≠ (toFun d).2 then
+          return { bij := ⟨toFun, invFun, left_inv, right_inv⟩, zero, dir }
+        else throw "a strand doesn't pass straight through a crossing"
+      else throw "an under-strand was entered at the outgoing side of a strand"
+    else throw "bijection failure (backwards)"
+  else throw "bijection failure (forwards)"
+
+/-- The faces of the prelink, as the cycles of φ, each listed in order. -/
+def PreLink.faces (pL : PreLink k) : Array (Array (Dart k)) := Id.run do
+  let mut seen := Array.replicate (4 * k) false
   let mut faces := #[]
   for c in List.finRange k do
     for i in List.finRange 4 do
-      if seen[c.val * 4 + i.val]! then continue
+      let start : Dart k := (c, i)
+      if seen[start.toIdx]! then continue
       let mut face := #[]
-      let mut dt : Dart k := (c, i)
+      let mut dt := start
       repeat
         seen := seen.set! dt.toIdx true
         face := face.push dt
-        dt := P.step dt
-        if dt == (c, i) then break
+        dt := pL.φ dt
+        if dt == start then break
       faces := faces.push face
   return faces
 
-/--
-Checks whether the planar diagram does indeed represent a classical knot
-embedded in 3D euclidean space (based on Euler's formula).
--/
-def PDWithStrands.isPlanar (P : PDWithStrands k) : Bool :=
-  P.faces.size = 0 ∨ P.faces.size = P.pd.crossings.size + 2
+/-- Builds a link from a planar diagram; its planarity is recorded in `Link.isPlanar`. -/
+def PlanarDiagram.toLink (pd : PlanarDiagram k) : Except String (Link k) :=
+  PreLink.toLink <$> pd.toPreLink
 
 -- Resyntaxing of PD instantiations, matching Mathematica's Style
 -- Strand labels are written 1-based (as in Mathematica/KnotInfo), but stored 0-based

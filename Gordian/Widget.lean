@@ -17,9 +17,9 @@ In particular:
 - Darts are connected to their original vertex, to eachother in a 4-cycle, and to their strand's midpoint.
 - Faces are connected to all their darts and strand midpoints.
 -/
-def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
-  (faces : Array (Array (Dart k))) : AuxGraph := Id.run do
+def PreLink.calcAuxGraph {k : Nat} (pL : PreLink k) : AuxGraph := Id.run do
   let vnum := 8 * k + 1
+  let faces := pL.faces
   /-
   crossings will be vertices 0 to n-1
   darts will then be vertices n to 5n-1 (4n verts)
@@ -43,7 +43,7 @@ def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
       adjList := adjList.modify (dartToVert dt) (·.push (dartToVert (dt.σ)))
       adjList := adjList.modify (dartToVert (dt.σ)) (·.push (dartToVert dt))
       -- dart-to-midpoint
-      let strand := strandToVert (P.pd.strand dt)
+      let strand := strandToVert (pL.bij dt).1
       midMap := midMap.set! dtIdx strand
       adjList := adjList.modify strand (·.push (dartToVert dt))
       adjList := adjList.modify (dartToVert dt) (·.push strand)
@@ -52,7 +52,7 @@ def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
     (fun best f => if faces[f]!.size > faces[best]!.size then f else best) 0
   for face in faces, fi in List.range faces.size do
     for dt in face do
-      let arc := #[dartToVert dt, midMap[dt.toIdx]!, dartToVert (P.strandMap.getD dt.toIdx dt)]
+      let arc := #[dartToVert dt, midMap[dt.toIdx]!, dartToVert (pL.α dt)]
       if fi == outerIdx then
         -- setting up the outer face
         outer := outer ++ arc
@@ -63,7 +63,7 @@ def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
         for av in arc do
           adjList := adjList.modify av (·.push fv)
   -- and finally, the paths, starting from the first dart and walking through crossings
-  -- same logic as in PDWithAlpha.faces, to enable travelling along all components of a link
+  -- same logic as in PreLink.faces, to enable travelling along all components of a link
   let mut seen := Array.replicate (4 * k) false
   let mut paths : Array (Array Nat) := #[]
   for c in List.finRange k do
@@ -75,7 +75,7 @@ def PDWithStrands.calcAuxGraph {k : Nat} (P : PDWithStrands k)
       repeat
         seen := (seen.set! dt.toIdx true).set! dt.σ.σ.toIdx true
         path := path.append #[midMap[dt.toIdx]!, dartToVert dt, dt.1, dartToVert dt.σ.σ]
-        dt := P.strandMap.getD dt.σ.σ.toIdx dt.σ.σ
+        dt := pL.α dt.σ.σ
         if dt == start then break
       paths := paths.push path
   return { vnum, adjList, outer, paths }
@@ -89,9 +89,9 @@ def Gordian : Component KnotProps where
   javascript := include_str ".." / ".lake" / "build" / "js" / "gordian.js"
 
 def pdToHtml {k : Nat} (pd : PlanarDiagram k) : ProofWidgets.Html :=
-  match pd.prepare with
-  | .ok P    => if P.isPlanar
-                then jsx%{<Gordian graph={P.calcAuxGraph P.faces} />}
+  match pd.toLink with
+  | .ok l    => if l.isPlanar
+                then jsx%{<Gordian graph={l.prelink.calcAuxGraph} />}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots/links only!</h2>

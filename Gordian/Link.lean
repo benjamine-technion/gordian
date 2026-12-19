@@ -24,13 +24,15 @@ It is a permutation.
 -/
 def Dart.σ {k : Nat} : Equiv.Perm (Dart k) where
   toFun dt := (dt.1, dt.2 + 1)
-  invFun dt := (dt.1, dt.2 - 1)
+  invFun dt := (dt.1, dt.2 + 3)
   left_inv := by
     rw [Function.LeftInverse]
     simp
+    omega
   right_inv := by
     rw [Function.RightInverse, Function.LeftInverse]
     simp
+    omega
 
 structure PreLink (k : Nat) where
   /-- a bijective mapping between darts and strand "sides"

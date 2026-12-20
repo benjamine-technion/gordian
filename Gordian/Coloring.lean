@@ -83,3 +83,91 @@ def PreLink.IsColorable {k : Nat} (pL : PreLink k) (p : Nat) : Prop :=
       x 1 = x 3 ∧ 2 * x 1 = x 0 + x 2)
     ∧ ¬Function.IsConst clr
 
+/--
+Given an RREF matrix A with its pivot columns, and a free column f,
+extracts the basis vector of the solution space of Ax = 0 belonging to f:
+x_f = 1, every other free variable is 0, and each pivot variable is read off its row.
+-/
+def solveZero {m : Nat} {n : Nat} {p : Nat}
+    (A : Vector (Vector (ZMod p) n) m) (pivots : Array (Fin n)) (f : Fin n) :
+    Vector (ZMod p) n := Id.run do
+  let mut x : Vector (ZMod p) n := (Vector.replicate n 0).set f 1
+  -- in RREF, the r-th row has its leading 1 at column pivots[r], so walking both together
+  -- pairs each pivot column with its row, whose equation reads x_c + A[r][f] * x_f = 0
+  for c in pivots, row in A.toArray do
+    x := x.set c (-(row.get f))
+  return x
+
+/--
+The free (non-pivot) columns of an RREF matrix, given its pivot columns.
+-/
+def freeCols {n : Nat} (pivots : Array (Fin n)) : Array (Fin n) :=
+  (Array.finRange n).filter (!pivots.contains ·)
+
+/--
+A basis for the solution space of Ax = 0, given A in RREF with its pivot columns.
+-/
+def nullBasis {m : Nat} {n : Nat} {p : Nat}
+    (A : Vector (Vector (ZMod p) n) m) (pivots : Array (Fin n)) : Array (Vector (ZMod p) n) :=
+  (freeCols pivots).map (solveZero A pivots)
+
+/--
+Checks whether a coloring fulfills the requirements.
+-/
+def PreLink.colorChecker {k : Nat} {p : Nat} (pL : PreLink k) (clr : Fin (2 * k) → ZMod p) : Bool :=
+  decide ((∀ c : Fin k,
+      let x (i : Fin 4) := clr (pL.strand (c, i))
+      x 1 = x 3 ∧ 2 * x 1 = x 0 + x 2)
+    ∧ ¬∀ i j, clr i = clr j)
+
+/--
+A soundness proof for the color checker.
+-/
+theorem PreLink.colorChecker_sound {k : Nat} {p : Nat}
+  (pL : PreLink k) (clr : Fin (2 * k) → ZMod p) (h : pL.colorChecker clr = true) :
+  pL.IsColorable p := by
+  refine ⟨clr, ?_⟩
+  constructor <;> simp only [PreLink.colorChecker, decide_eq_true_eq] at h
+  · simp only [Fin.isValue]
+    obtain ⟨ha, _⟩ := h
+    exact ha
+  · simp only [Function.IsConst]
+    obtain ⟨_, hb⟩ := h
+    exact hb
+
+/--
+Tries to calculate an explicit p-coloring for the given prelink.
+-/
+def PreLink.findColoring {k : Nat} (pL : PreLink k) (p : Nat) [Fact p.Prime] :
+  Option (Fin (2 * k) → ZMod p) := Id.run do
+  let (colorMat, pivots) := RREF (pL.colorMatrix p)
+  let results := nullBasis colorMat pivots
+  for result in results do
+    let coloring := fun i : Fin (2 * k) => result.get i
+    if pL.colorChecker coloring then return (Option.some coloring)
+  return Option.none
+
+/--
+Checks whether the result of `PlanarDiagram.toPreLink` is both a valid prelink and colorable.
+-/
+def certifyColorable {k : Nat} (e : Except String (PreLink k)) (p : Nat) [Fact p.Prime] : Bool :=
+  match e with
+  | .ok pL =>
+    match pL.findColoring p with
+    | some clr => pL.colorChecker clr
+    | none => false
+  | .error _ => false
+
+/--
+A soundness proof for the certifier.
+-/
+theorem certifyColorable_sound {k : Nat} {e : Except String (PreLink k)} {p : Nat} [Fact p.Prime]
+    (h : certifyColorable e p = true) : ∃ pL, e = .ok pL ∧ pL.IsColorable p := by
+  unfold certifyColorable at h
+  split at h
+  · rename_i pL
+    split at h
+    · rename_i clr _
+      exact ⟨pL, rfl, pL.colorChecker_sound clr h⟩
+    · contradiction
+  · contradiction

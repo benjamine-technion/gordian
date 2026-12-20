@@ -46,15 +46,16 @@ is decided separately, by `PlanarDiagram.dartTypes`.
 def PlanarDiagram.dartsOf (pd : PlanarDiagram k) :
   Except String (Vector (Dart k × Dart k) (2 * k)) := do
   -- find for each strand its darts
-  let mut occ : Std.HashMap (Fin (2 * k)) (Array (Dart k)) := {}
+  let mut occ : Vector (Array (Dart k)) (2 * k) := Vector.replicate (2 * k) #[]
   for cross in pd.crossings, ci in List.finRange k do
     for i in List.finRange 4 do
       let strand := cross.slot i
-      occ := occ.insert strand ((occ.getD strand #[]).push (ci, i))
+      occ := occ.set strand ((occ.getD strand #[]).push (ci, i)) (by omega)
   -- then, check that there are exactly two darts per strand, and fill each entry with them both
   let mut table : Vector (Dart k × Dart k) (2 * k) :=
     Vector.ofFn (fun j => ((⟨j / 2, by omega⟩, ⟨j % 2, by omega⟩), (⟨j / 2, by omega⟩, ⟨j % 2, by omega⟩)))
-  for (strand, darts) in occ do
+  for strand in List.finRange (2 * k) do
+    let darts := occ[strand]
     match darts with
     | #[d₁, d₂] => table := table.set strand (d₁, d₂)
       -- strands are stored 0-based, but reported 1-based to match the PD input
@@ -77,7 +78,7 @@ def PlanarDiagram.dartTypes (pd : PlanarDiagram k) (pairs : Vector (Dart k × Da
   for start in starts do
     if types[start.toIdx]!.isSome then continue
     let mut d : Dart k := start
-    repeat
+    for _ in List.range (4 * k) do
       types := (types.set! d.toIdx (some 0)).set! d.σ.σ.toIdx (some 1)
       d := other d.σ.σ
       if d == start then break
@@ -115,7 +116,7 @@ def PreLink.faces (pL : PreLink k) : Array (Array (Dart k)) := Id.run do
       if seen[start.toIdx]! then continue
       let mut face := #[]
       let mut dt := start
-      repeat
+      for _ in List.range (4 * k) do
         seen := seen.set! dt.toIdx true
         face := face.push dt
         dt := pL.φ dt

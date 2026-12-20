@@ -2,6 +2,7 @@ module
 
 public import Gordian.Link
 public import Mathlib.LinearAlgebra.Matrix.Defs
+public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Data.Nat.Prime.Defs
 public import Mathlib.Data.ZMod.Basic
 
@@ -171,3 +172,50 @@ theorem certifyColorable_sound {k : Nat} {e : Except String (PreLink k)} {p : Na
       exact ⟨pL, rfl, pL.colorChecker_sound clr h⟩
     · contradiction
   · contradiction
+
+/--
+Appends an identity matrix to the given matrix, block-wise: `A => [A | I]`
+-/
+def augment {m : Nat} {n : Nat} {p : Nat} (A : Vector (Vector (ZMod p) n) m) :
+  Vector (Vector (ZMod p) (n + m)) m :=
+  A.mapFinIdx fun i v h => v.append ((Vector.replicate m 0).set i 1 h)
+
+/--
+Converts a matrix in nested vector form into a Mathlib matrix, for stating and proving facts.
+-/
+def toMatrix {m : Nat} {n : Nat} {p : Nat} (A : Vector (Vector (ZMod p) n) m) :
+    Matrix (Fin m) (Fin n) (ZMod p) :=
+  Matrix.of fun i j => (A.get i).get j
+
+/--
+Tries to find a certificate of non-colorability for the given prelink: a free column f,
+and for every other column c, a vector y_c with y_cᵀ · A = e_c - e_f, A being the coloring matrix.
+Each such vector shows that x_c = x_f in any solution of Ax = 0, so only constant colorings exist.
+Fails if the coloring matrix has more than one free column (that is, the prelink is colorable).
+-/
+def PreLink.findAntiCertificate {k : Nat} {p : Nat} [Fact p.Prime] (pL : PreLink k) :
+    Option (Fin (2 * k) × (Fin (2 * k) → Fin (2 * k) → ZMod p)) := Id.run do
+  -- R = RREF([A | I]) = [RREF(A) | E], where E * A = RREF(A)
+  let (R, pivots) := RREF (augment (pL.colorMatrix p))
+  -- the free columns of A's block: a certificate exists only if there's exactly one
+  let free := (List.finRange (2 * k)).filter fun c => !pivots.any (·.val == c.val)
+  let [f] := free | return none
+  -- the pivot row of each column c of A's block reads e_c - e_f (since constants solve Ax = 0),
+  -- and its E block is the y_c that produces it
+  let mut ys : Vector (Vector (ZMod p) (2 * k)) (2 * k) :=
+    Vector.replicate (2 * k) (Vector.replicate (2 * k) 0)
+  for c in pivots, row in R.toArray do
+    if h : c.val < 2 * k then
+      let y := Vector.ofFn fun j : Fin (2 * k) => row.get ⟨2 * k + j, by have := j.isLt; omega⟩
+      ys := ys.set c.val y h
+  return some (f, fun c j => (ys.get c).get j)
+
+/--
+`PreLink.colorChecker`'s complement: checks a certificate of non-colorability,
+as produced by `PreLink.findAntiCertificate`, against the prelink's own coloring matrix.
+-/
+def PreLink.antiColorChecker {k : Nat} {p : Nat} (pL : PreLink k)
+    (f : Fin (2 * k)) (ys : Fin (2 * k) → Fin (2 * k) → ZMod p) : Bool :=
+  let A := toMatrix (pL.colorMatrix p)
+  decide (∀ c, c ≠ f → ∀ j,
+    Matrix.vecMul (ys c) A j = (if j = c then 1 else 0) - (if j = f then 1 else 0))

@@ -96,3 +96,22 @@ def PreLink.toLink : Link k where
   prelink := pL
   isPlanar := decide pL.IsPlanar
   isPlanar_iff := decide_eq_true_iff
+
+/-- Whether two strands share a face. -/
+def PreLink.sameFace (pL : PreLink k) (s₁ s₂ : Fin (2 * k)) : Prop := sorry
+
+/-- Whether the face is an internal triangle. -/
+def PreLink.isInnerTri (pL : PreLink k) (f : Face pL) : Prop := sorry
+
+/-- Preforms Reidemeister move 1, creating a loop in a lone strand. -/
+def PreLink.twist (pL : PreLink k) (s : Fin (2 * k)) (cw : Bool) : PreLink (k + 1) :=
+  sorry
+
+/-- Preforms Reidemeister move 2, moving one strand over (or under) another. -/
+def PreLink.poke (pL : PreLink k) (s₁ s₂ : Fin (2 * k))
+  (hs : pL.sameFace s₁ s₂) (over : Bool) : PreLink (k + 2) :=
+  sorry
+
+/-- Preforms Reidemeister move 3, moving a strand to the other side of a crossing. -/
+def PreLink.slide (pL : PreLink k) (f : Face pL) (hf : pL.isInnerTri f) : PreLink k :=
+  sorry

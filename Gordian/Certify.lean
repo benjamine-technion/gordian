@@ -2,11 +2,13 @@ import Gordian.Coloring
 
 /-!
 # Elaboration-time Certificates
-Searching for a certificate inside the kernel (as `decide +kernel` does when the search is part
-of the decided statement) is slow. Instead, the elaborators here run the search as ordinary
-compiled code while the file is processed, and insert the result as a literal term.
-The kernel then only has to check that literal, so the search itself is never trusted.
 Written by Benjamin Eckel
+-/
+
+/-!
+Searching for a certificate of a fact inside the kernel (such as when using `decide +kernel`) can be slow.
+Instead, the elaborators here run the search as ordinary compiled code while the file is processed,
+and insert the result as a literal term. The kernel then only has to check that literal.
 -/
 
 open Lean Elab Term Meta
@@ -22,7 +24,7 @@ unsafe def evalAsLiteral (α : Type) [ToExpr α] (search : Term) : TermElabM Exp
   let e ← instantiateMVars e
   return toExpr (← evalExpr α type e)
 
-/-! ## The positive side -/
+/-! ## Coloring: positive side -/
 
 /--
 A p-coloring as plain data, for the result of a conversion such as `PlanarDiagram.toPreLink`:
@@ -91,7 +93,7 @@ and only its check is left to the kernel.
 macro "colorable% " e:term:max ppSpace p:term:max : term =>
   `(certifyColorableWith_sound (data := coloring% $e $p) (by decide +kernel))
 
-/-! ## The negative side -/
+/-! ## Coloring: negative side -/
 
 /--
 A certificate of non-p-colorability as plain data, for the result of a conversion such as

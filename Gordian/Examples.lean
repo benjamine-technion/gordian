@@ -80,9 +80,10 @@ theorem endless_5colorable : ∃ pL, endless.toPreLink = .ok pL ∧ pL.IsColorab
 theorem borromean_not_3colorable : ∃ pL, borromean.toPreLink = .ok pL ∧ ¬pL.IsColorable 3 :=
   not_colorable% borromean.toPreLink 3
 
--- The largest example: 3-colorable, but not 7-colorable (the slowest proof here, a few seconds)
+-- The largest example: 3-colorable, but not 7-colorable
 theorem k13n5110_3colorable : ∃ pL, k13n5110.toPreLink = .ok pL ∧ pL.IsColorable 3 :=
   colorable% k13n5110.toPreLink 3
 
+-- This proof takes a few seconds to check, but without the elab certifiers this would take about a minute
 theorem k13n5110_not_7colorable : ∃ pL, k13n5110.toPreLink = .ok pL ∧ ¬pL.IsColorable 7 :=
   not_colorable% k13n5110.toPreLink 7

@@ -149,31 +149,6 @@ def PreLink.findColoring {k : Nat} (pL : PreLink k) (p : Nat) [Fact p.Prime] :
   return Option.none
 
 /--
-Checks whether the result of `PlanarDiagram.toPreLink` is both a valid prelink and colorable.
--/
-def certifyColorable {k : Nat} (e : Except String (PreLink k)) (p : Nat) [Fact p.Prime] : Bool :=
-  match e with
-  | .ok pL =>
-    match pL.findColoring p with
-    | some clr => pL.colorChecker clr
-    | none => false
-  | .error _ => false
-
-/--
-A soundness proof for the certifier.
--/
-theorem certifyColorable_sound {k : Nat} {e : Except String (PreLink k)} {p : Nat} [Fact p.Prime]
-    (h : certifyColorable e p = true) : ∃ pL, e = .ok pL ∧ pL.IsColorable p := by
-  unfold certifyColorable at h
-  split at h
-  · rename_i pL
-    split at h
-    · rename_i clr _
-      exact ⟨pL, rfl, pL.colorChecker_sound clr h⟩
-    · contradiction
-  · contradiction
-
-/--
 Appends an identity matrix to the given matrix, block-wise: `A => [A | I]`
 -/
 def augment {m : Nat} {n : Nat} {p : Nat} (A : Vector (Vector (ZMod p) n) m) :
@@ -329,33 +304,3 @@ lemma PreLink.not_isColorable_of_k_eq_zero (pL : PreLink k) (p : Nat) (hk : k = 
   unfold PreLink.IsColorable at hcontra
   obtain ⟨_, _, hnonconst⟩ := hcontra
   exact hnonconst fun i => i.elim0
-
-/--
-Wrapping certifier, as in the positive case.
-Prelinks without crossings have no certificate (there's no free column), and are handled separately.
--/
-def certifyNotColorable (e : Except String (PreLink k)) (p : Nat) [Fact p.Prime] : Bool :=
-  match e with
-  | .ok pL =>
-    if k = 0 then true else
-    match pL.findAntiCertificate p with
-    | some (f, ys) => pL.antiColorChecker f ys
-    | none => false
-  | .error _ => false
-
-/--
-The wrapper's soundness proof.
--/
-theorem certifyNotColorable_sound {k : Nat} {e : Except String (PreLink k)} {p : Nat} [Fact p.Prime]
-  (h : certifyNotColorable e p = true) : ∃ pL, e = .ok pL ∧ ¬pL.IsColorable p := by
-  unfold certifyNotColorable at h
-  split at h
-  · rename_i pL
-    split at h
-    · rename_i hk
-      exact ⟨pL, rfl, pL.not_isColorable_of_k_eq_zero p hk⟩
-    · split at h
-      · rename_i f ys _
-        exact ⟨pL, rfl, pL.antiColorChecker_sound f ys h⟩
-      · contradiction
-  · contradiction

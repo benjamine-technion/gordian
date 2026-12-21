@@ -1,4 +1,5 @@
 import Gordian.Widget
+import Gordian.Certify
 
 -- The Unknot, has no crossings at all
 def unknot := PD[]
@@ -44,3 +45,44 @@ def k13n5110 := PD[
   X[24, 15, 25, 16]
 ]
 #gordian k13n5110
+
+/-!
+## Colorability proofs
+`colorable% e p` and `not_colorable% e p` find a coloring (or a certificate that there is none)
+while the file is processed, and leave only checking it to the kernel.
+Since p-colorability is a link invariant, diagrams with different answers are different links.
+-/
+
+-- Mathlib only knows 2 and 3 to be prime as instances
+instance : Fact (Nat.Prime 5) := ⟨by decide⟩
+instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+-- The unknot isn't 3-colorable: a diagram without crossings has only constant colorings...
+theorem unknot_not_3colorable : ∃ pL, unknot.toPreLink = .ok pL ∧ ¬pL.IsColorable 3 :=
+  not_colorable% unknot.toPreLink 3
+
+-- ...and neither is its twisted diagram, as expected of an invariant
+theorem monotwist_not_3colorable : ∃ pL, monotwist.toPreLink = .ok pL ∧ ¬pL.IsColorable 3 :=
+  not_colorable% monotwist.toPreLink 3
+
+-- The trefoil is 3-colorable
+theorem trefoil_3colorable : ∃ pL, trefoil.toPreLink = .ok pL ∧ pL.IsColorable 3 :=
+  colorable% trefoil.toPreLink 3
+
+-- The endless knot is both 3- and 5-colorable
+theorem endless_3colorable : ∃ pL, endless.toPreLink = .ok pL ∧ pL.IsColorable 3 :=
+  colorable% endless.toPreLink 3
+
+theorem endless_5colorable : ∃ pL, endless.toPreLink = .ok pL ∧ pL.IsColorable 5 :=
+  colorable% endless.toPreLink 5
+
+-- The Borromean rings aren't 3-colorable
+theorem borromean_not_3colorable : ∃ pL, borromean.toPreLink = .ok pL ∧ ¬pL.IsColorable 3 :=
+  not_colorable% borromean.toPreLink 3
+
+-- The largest example: 3-colorable, but not 7-colorable (the slowest proof here, a few seconds)
+theorem k13n5110_3colorable : ∃ pL, k13n5110.toPreLink = .ok pL ∧ pL.IsColorable 3 :=
+  colorable% k13n5110.toPreLink 3
+
+theorem k13n5110_not_7colorable : ∃ pL, k13n5110.toPreLink = .ok pL ∧ ¬pL.IsColorable 7 :=
+  not_colorable% k13n5110.toPreLink 7

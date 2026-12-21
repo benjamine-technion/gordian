@@ -1,5 +1,6 @@
 import ProofWidgets.Component.HtmlDisplay
 import Gordian.PlanarDiagram
+import Gordian.Coloring
 open Lean ProofWidgets
 open scoped ProofWidgets.Jsx
 
@@ -80,8 +81,16 @@ def PreLink.calcAuxGraph {k : Nat} (pL : PreLink k) : AuxGraph := Id.run do
       paths := paths.push path
   return { vnum, adjList, outer, paths }
 
+/--
+A 3-coloring of the prelink's strands, as a color (0, 1 or 2) per strand, if one exists.
+-/
+def PreLink.threeColoring {k : Nat} (pL : PreLink k) : Option (Array Nat) :=
+  (pL.findColoring 3).map fun clr => (Array.finRange (2 * k)).map fun s => (clr s).val
+
 structure KnotProps where
   graph : AuxGraph
+  /-- a color per strand, or none if the link isn't 3-colorable -/
+  coloring : Option (Array Nat)
   deriving Server.RpcEncodable
 
 @[widget_module]
@@ -91,7 +100,7 @@ def Gordian : Component KnotProps where
 def pdToHtml {k : Nat} (pd : PlanarDiagram k) : ProofWidgets.Html :=
   match pd.toLink with
   | .ok l    => if l.isPlanar
-                then jsx%{<Gordian graph={l.prelink.calcAuxGraph} />}
+                then jsx%{<Gordian graph={l.prelink.calcAuxGraph} coloring={l.prelink.threeColoring} />}
                 else jsx%{
                       <div>
                         <h2 style={json% {color: "#ff5555"}}>Classical knots/links only!</h2>

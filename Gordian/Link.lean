@@ -76,6 +76,19 @@ instance : DecidableRel (Equiv.Perm.SameCycle.setoid (pL.φ)).r :=
 
 instance : Fintype (Face pL) := Quotient.fintype _
 
+def Face.mk (pL : PreLink k) (d : Dart k) : Face pL := sorry
+
+theorem Face.mk_eq_iff (pL : PreLink k) (a b : Dart k) :
+    Face.mk pL a = Face.mk pL b ↔ pL.φ.SameCycle a b := sorry
+
+@[simp] theorem Face.mk_φ (pL : PreLink k) (d : Dart k) :
+    Face.mk pL (pL.φ d) = Face.mk pL d := sorry
+
+@[elab_as_elim] theorem Face.ind {pL : PreLink k} {motive : Face pL → Prop}
+    (h : ∀ d, motive (Face.mk pL d)) (f : Face pL) : motive f := sorry
+
+theorem Face.exists_rep {pL : PreLink k} (f : Face pL) : ∃ d, Face.mk pL d = f := sorry
+
 /--
 A prelink is planar when its face count satisfies Euler's formula
 (V - E + F = 2, with k crossings and 2k strands, gives k + 2 faces).
@@ -97,21 +110,24 @@ def PreLink.toLink : Link k where
   isPlanar := decide pL.IsPlanar
   isPlanar_iff := decide_eq_true_iff
 
-/-- Whether two strands share a face. -/
-def PreLink.sameFace (pL : PreLink k) (s₁ s₂ : Fin (2 * k)) : Prop := sorry
+/-- Whether a strand borders a given face. -/
+def PreLink.Borders (pL : PreLink k) (f : Face pL) (s : Fin (2 * k)) : Prop := sorry
 
-/-- Whether the face is an internal triangle. -/
-def PreLink.isInnerTri (pL : PreLink k) (f : Face pL) : Prop := sorry
+/-- Whether the face is a triangle capable of preforming R-move 3. -/
+def PreLink.IsR3Tri (pL : PreLink k) (f : Face pL) : Prop := sorry
+
+/-- Whether the two prelinks are the same up to relabeling of their darts and strands. -/
+def PreLink.Iso (pL : PreLink k) (pL' : PreLink k) : Prop := sorry
 
 /-- Preforms Reidemeister move 1, creating a loop in a lone strand. -/
-def PreLink.twist (pL : PreLink k) (s : Fin (2 * k)) (cw : Bool) : PreLink (k + 1) :=
+def PreLink.twist (pL : PreLink k) (s : Fin (2 * k)) (cw : Bool) (over : Bool) : PreLink (k + 1) :=
   sorry
 
 /-- Preforms Reidemeister move 2, moving one strand over (or under) another. -/
-def PreLink.poke (pL : PreLink k) (s₁ s₂ : Fin (2 * k))
-  (hs : pL.sameFace s₁ s₂) (over : Bool) : PreLink (k + 2) :=
+def PreLink.poke (pL : PreLink k) (f : Face pL) (s₁ s₂ : Fin (2 * k))
+  (hs₁ : pL.Borders f s₁) (hs₂ : pL.Borders f s₂) : PreLink (k + 2) :=
   sorry
 
 /-- Preforms Reidemeister move 3, moving a strand to the other side of a crossing. -/
-def PreLink.slide (pL : PreLink k) (f : Face pL) (hf : pL.isInnerTri f) : PreLink k :=
+def PreLink.slide (pL : PreLink k) (f : Face pL) (hf : pL.IsR3Tri f) : PreLink k :=
   sorry

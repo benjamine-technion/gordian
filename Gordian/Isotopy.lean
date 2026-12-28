@@ -23,6 +23,6 @@ inductive RMove : (Σ k, PreLink k) → (Σ k, PreLink k) → Prop where
   | R2 {k : Nat} (pL : PreLink k) (f : Face pL) (s₁ s₂ : Fin (2 * k)) (hs₁ : pL.Borders f s₁) (hs₂ : pL.Borders f s₂) :
     RMove ⟨k, pL⟩ ⟨k + 2, pL.poke f s₁ s₂ hs₁ hs₂⟩
   -- move a strand across a crossing
-  | R3 {k : Nat} (pL : PreLink k) (f : Face pL) (hf : pL.IsR3Tri f) :
-    RMove ⟨k, pL⟩ ⟨k, pL.slide f hf⟩
+  | R3 {k : Nat} (pL : PreLink k) (d : Dart k) (hd : pL.IsR3Tri d) :
+    RMove ⟨k, pL⟩ ⟨k, pL.slide d hd⟩
   | Rlabel {k : Nat} (pL pL' : PreLink k) (h : pL.Iso pL') : RMove ⟨k, pL⟩ ⟨k, pL'⟩

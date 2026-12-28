@@ -18,6 +18,9 @@ Originally written by Ashvni Narayanan, modified by Benjamin Eckel
 /-- Combinatorial darts (half-edges), adapted to a predetermined crossing count k -/
 abbrev Dart k := Fin k × Fin 4
 
+/-- Whether the dart passes over the crossing it's in. -/
+def Dart.IsOver {k : Nat} (dt : Dart k) : Prop := dt.2 = 1 ∨ dt.2 = 3
+
 /--
 Gets the dart of the next strand around the crossing - σ is from sommet, French for vertex.
 It is a permutation.
@@ -76,18 +79,25 @@ instance : DecidableRel (Equiv.Perm.SameCycle.setoid (pL.φ)).r :=
 
 instance : Fintype (Face pL) := Quotient.fintype _
 
-def Face.mk (pL : PreLink k) (d : Dart k) : Face pL := sorry
+instance : DecidableEq (Face pL) := inferInstanceAs (DecidableEq (Quotient _))
+
+def Face.mk (pL : PreLink k) (d : Dart k) : Face pL := Quotient.mk _ d
 
 theorem Face.mk_eq_iff (pL : PreLink k) (a b : Dart k) :
-    Face.mk pL a = Face.mk pL b ↔ pL.φ.SameCycle a b := sorry
+    Face.mk pL a = Face.mk pL b ↔ pL.φ.SameCycle a b :=
+    Quotient.eq
 
 @[simp] theorem Face.mk_φ (pL : PreLink k) (d : Dart k) :
-    Face.mk pL (pL.φ d) = Face.mk pL d := sorry
+    Face.mk pL (pL.φ d) = Face.mk pL d := by
+    rw [Face.mk_eq_iff, Equiv.Perm.sameCycle_apply_left]
 
 @[elab_as_elim] theorem Face.ind {pL : PreLink k} {motive : Face pL → Prop}
-    (h : ∀ d, motive (Face.mk pL d)) (f : Face pL) : motive f := sorry
+    (h : ∀ d, motive (Face.mk pL d)) (f : Face pL) : motive f := by
+    induction f using Quotient.ind
+    apply h
 
-theorem Face.exists_rep {pL : PreLink k} (f : Face pL) : ∃ d, Face.mk pL d = f := sorry
+theorem Face.exists_rep {pL : PreLink k} (f : Face pL) : ∃ d, Face.mk pL d = f :=
+  Quot.exists_rep f
 
 /--
 A prelink is planar when its face count satisfies Euler's formula
@@ -111,23 +121,60 @@ def PreLink.toLink : Link k where
   isPlanar_iff := decide_eq_true_iff
 
 /-- Whether a strand borders a given face. -/
-def PreLink.Borders (pL : PreLink k) (f : Face pL) (s : Fin (2 * k)) : Prop := sorry
+def PreLink.Borders (f : Face pL) (s : Fin (2 * k)) : Prop :=
+  f = Face.mk pL (pL.bij.symm (s, 0)) ∨ f = Face.mk pL (pL.bij.symm (s, 1))
 
-/-- Whether the face is a triangle capable of preforming R-move 3. -/
-def PreLink.IsR3Tri (pL : PreLink k) (f : Face pL) : Prop := sorry
+instance (f : Face pL) (s : Fin (2 * k)) : Decidable (pL.Borders f s) :=
+  inferInstanceAs (Decidable (_ ∨ _))
 
-/-- Whether the two prelinks are the same up to relabeling of their darts and strands. -/
-def PreLink.Iso (pL : PreLink k) (pL' : PreLink k) : Prop := sorry
+/-- Whether the face the given dart is on is a triangle capable of undergoing R-move 3. -/
+def PreLink.IsR3Tri (d : Dart k) : Prop :=
+  let d₁ := pL.φ d
+  let d₂ := pL.φ d₁
+  (pL.φ.cycleOf d).support.card = 3
+  ∧ d.1 ≠ d₁.1 ∧ d₁.1 ≠ d₂.1 ∧ d.1 ≠ d₂.1
+  ∧ ∃ e ∈ [d, d₁, d₂], e.IsOver ∧ (pL.α e).IsOver
+
+instance (d : Dart k) : Decidable d.IsOver :=
+  inferInstanceAs (Decidable (_ ∨ _))
+
+instance (d : Dart k) : Decidable (pL.IsR3Tri d) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
+
+/-- Whether two prelinks are isomorphic through the given relabelings. -/
+def PreLink.IsoVia (pL pL' : PreLink k)
+  (cp : Equiv.Perm (Fin k)) (sp : Equiv.Perm (Fin (2 * k))) : Prop :=
+  ∀ d : Dart k, pL'.bij (cp d.1, d.2) = (sp (pL.bij d).1, (pL.bij d).2)
+
+instance (pL pL' : PreLink k) (cp : Equiv.Perm (Fin k)) (sp : Equiv.Perm (Fin (2 * k))) :
+  Decidable (pL.IsoVia pL' cp sp) :=
+  inferInstanceAs (Decidable (∀ _ : Dart k, _))
+
+/-- Whether two prelinks are isomorphic through any relabeling. -/
+def PreLink.Iso (pL pL' : PreLink k) : Prop :=
+  ∃ cp sp, IsoVia pL pL' cp sp
 
 /-- Preforms Reidemeister move 1, creating a loop in a lone strand. -/
-def PreLink.twist (pL : PreLink k) (s : Fin (2 * k)) (cw : Bool) (over : Bool) : PreLink (k + 1) :=
-  sorry
+def PreLink.twist (pL : PreLink k) (s : Fin (2 * k)) (cw over : Bool) : PreLink (k + 1) :=
+  {
+    bij := sorry
+    zero := sorry
+    dir := sorry
+  }
 
-/-- Preforms Reidemeister move 2, moving one strand over (or under) another. -/
+/-- Preforms Reidemeister move 2, moving one strand over another. -/
 def PreLink.poke (pL : PreLink k) (f : Face pL) (s₁ s₂ : Fin (2 * k))
   (hs₁ : pL.Borders f s₁) (hs₂ : pL.Borders f s₂) : PreLink (k + 2) :=
-  sorry
+  {
+    bij := sorry
+    zero := sorry
+    dir := sorry
+  }
 
 /-- Preforms Reidemeister move 3, moving a strand to the other side of a crossing. -/
-def PreLink.slide (pL : PreLink k) (f : Face pL) (hf : pL.IsR3Tri f) : PreLink k :=
-  sorry
+def PreLink.slide (pL : PreLink k) (d : Dart k) (hd : pL.IsR3Tri d) : PreLink k :=
+  {
+    bij := sorry
+    zero := sorry
+    dir := sorry
+  }
